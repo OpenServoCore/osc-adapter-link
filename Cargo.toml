@@ -1,0 +1,16 @@
+[package]
+name         = "osc-adapter-link"
+version      = "0.1.0"
+edition      = "2024"
+rust-version = "1.92"
+license      = "MIT OR Apache-2.0"
+description  = "The records a client exchanges with an OSC USB adapter: request and response kinds, their builders and parsers, and the USB identity."
+repository   = "https://github.com/OpenServoCore/osc-adapter-link"
+readme       = "README.md"
+keywords     = ["servo", "usb", "adapter", "protocol", "no-std"]
+categories   = ["embedded", "no-std", "encoding"]
+
+[dependencies]
+dma-buffers        = "0.1"
+osc-bus-controller = { git = "https://github.com/OpenServoCore/osc-bus-controller", branch = "main" }
+osc-protocol       = "0.1"
