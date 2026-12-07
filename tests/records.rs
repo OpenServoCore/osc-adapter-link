@@ -69,6 +69,43 @@ fn a_frame_in_two_parts_keeps_their_order() {
     assert!(Parts::default().is_empty());
 }
 
+/// A payload copied into the record's own room, then sealed, gives the
+/// record the one-call builder gives. The room holds stale bytes first.
+#[test]
+fn room_and_seal_build_the_record_the_one_call_builder_builds() {
+    for payload in [&[][..], &[1, 2, 3][..], &[0x5A; 40][..]] {
+        let mut want = [0u8; 64];
+        let n = response::osc_frame(&mut want, 7, 2, 5, 0x80, payload.into()).unwrap();
+        let mut buf = [0xA5u8; 64];
+        response::osc_frame_room(&mut buf, payload.len())
+            .unwrap()
+            .copy_from_slice(payload);
+        let sealed = response::osc_frame_seal(&mut buf, 7, 2, 5, 0x80, payload.len());
+        assert_eq!(sealed, Ok(n));
+        assert_eq!(buf[..n], want[..n], "{} bytes", payload.len());
+    }
+
+    let head = TbHead {
+        cmd: 3,
+        status: 2,
+        addr: 0x08_0400,
+        flags: 0x80,
+    };
+    for data in [&[][..], &[0xDE, 0xAD][..]] {
+        let mut want = [0u8; 32];
+        let n = response::tb_frame(&mut want, 7, 1, head, data.into()).unwrap();
+        let mut buf = [0xA5u8; 32];
+        response::tb_frame_room(&mut buf, data.len())
+            .unwrap()
+            .copy_from_slice(data);
+        assert_eq!(
+            response::tb_frame_seal(&mut buf, 7, 1, head, data.len()),
+            Ok(n)
+        );
+        assert_eq!(buf[..n], want[..n], "{} bytes", data.len());
+    }
+}
+
 #[test]
 fn a_record_past_its_room_does_not_fit() {
     let mut buf = [0u8; 12];
@@ -99,6 +136,27 @@ fn a_record_past_its_room_does_not_fit() {
         response::osc_frame(&mut buf, 1, 0, 5, 0x80, fill(4)),
         Ok(12)
     );
+    assert_eq!(
+        response::osc_frame_room(&mut buf, 5).map(|r| r.len()),
+        no_room
+    );
+    assert_eq!(
+        response::osc_frame_room(&mut buf, 4).map(|r| r.len()),
+        Ok(4)
+    );
+    assert_eq!(
+        response::osc_frame_seal(&mut buf, 1, 0, 5, 0x80, 5),
+        no_room
+    );
+    assert_eq!(response::osc_frame_seal(&mut buf, 1, 0, 5, 0x80, 4), Ok(12));
+    assert_eq!(
+        response::tb_frame_room(&mut buf, 1).map(|r| r.len()),
+        no_room
+    );
+    assert_eq!(response::tb_frame_room(&mut buf, 0).map(|r| r.len()), Ok(0));
+    let head = TbHead::default();
+    assert_eq!(response::tb_frame_seal(&mut buf, 1, 0, head, 1), no_room);
+    assert_eq!(response::tb_frame_seal(&mut buf, 1, 0, head, 0), Ok(12));
     assert_eq!(response::framing(&mut buf[..6]), no_room);
 }
 

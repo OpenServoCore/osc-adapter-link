@@ -177,6 +177,28 @@ fn frame_of<const F: usize>(
     Ok(HEADER + F + tail.len())
 }
 
+/// The room for `len` body bytes behind `F` fixed fields in a FRAME record
+/// built at the front of `dst`.
+fn room_of<const F: usize>(dst: &mut [u8], len: usize) -> Result<&mut [u8], EncodeError> {
+    let (_, total) = envelope::lengths(F.saturating_add(len))?;
+    dst.get_mut(HEADER + F..total)
+        .ok_or(EncodeError::DoesNotFit)
+}
+
+/// Writes the header and the fixed fields `fields` of a FRAME record whose
+/// `len` body bytes behind them are in place.
+fn seal_of<const F: usize>(
+    dst: &mut [u8],
+    seq: u16,
+    fields: [u8; F],
+    len: usize,
+) -> Result<usize, EncodeError> {
+    let body = envelope::open(dst, kind::FRAME, seq, F.saturating_add(len))?;
+    let f = body.first_chunk_mut::<F>().ok_or(EncodeError::DoesNotFit)?;
+    *f = fields;
+    Ok(HEADER + F + len)
+}
+
 /// Builds an osc FRAME record, `slot(1) id(1) inst(1) payload`, at the front
 /// of `dst` and returns its length (adapter-protocol sec 7).
 ///
@@ -193,6 +215,35 @@ pub fn osc_frame(
     payload: Parts<'_>,
 ) -> Result<usize, EncodeError> {
     frame_of(dst, seq, [slot, id, inst], payload)
+}
+
+/// Returns the room for a `len`-byte payload in an osc FRAME record built at
+/// the front of `dst`, for a caller that copies the payload in itself.
+/// [`osc_frame_seal`] then writes the rest of the record around it.
+///
+/// # Errors
+///
+/// As [`osc_frame`] for a payload of `len` bytes.
+pub fn osc_frame_room(dst: &mut [u8], len: usize) -> Result<&mut [u8], EncodeError> {
+    room_of::<3>(dst, len)
+}
+
+/// Builds an osc FRAME record around the `len` payload bytes already in its
+/// room ([`osc_frame_room`]) and returns its length. The record is the one
+/// [`osc_frame`] builds from the same payload.
+///
+/// # Errors
+///
+/// As [`osc_frame`] for a payload of `len` bytes.
+pub fn osc_frame_seal(
+    dst: &mut [u8],
+    seq: u16,
+    slot: u8,
+    id: u8,
+    inst: u8,
+    len: usize,
+) -> Result<usize, EncodeError> {
+    seal_of(dst, seq, [slot, id, inst], len)
 }
 
 /// Builds a tinyboot FRAME record, `slot(1) cmd(1) status(1) addr(3)
@@ -217,6 +268,44 @@ pub fn tb_frame(
     let [a0, a1, a2, _] = head.addr.to_le_bytes();
     let fields = [slot, head.cmd, head.status, a0, a1, a2, head.flags];
     frame_of(dst, seq, fields, data)
+}
+
+/// Returns the room for `len` data bytes in a tinyboot FRAME record built at
+/// the front of `dst`, for a caller that copies the data in itself.
+/// [`tb_frame_seal`] then writes the rest of the record around it.
+///
+/// # Errors
+///
+/// [`EncodeError::TooLong`] for a record past 65537 bytes;
+/// [`EncodeError::DoesNotFit`] when `dst` is shorter than the record.
+pub fn tb_frame_room(dst: &mut [u8], len: usize) -> Result<&mut [u8], EncodeError> {
+    room_of::<7>(dst, len)
+}
+
+/// Builds a tinyboot FRAME record around the `len` data bytes already in its
+/// room ([`tb_frame_room`]) and returns its length. The record is the one
+/// [`tb_frame`] builds from the same data.
+///
+/// # Errors
+///
+/// As [`tb_frame`] for data of `len` bytes.
+pub fn tb_frame_seal(
+    dst: &mut [u8],
+    seq: u16,
+    slot: u8,
+    head: TbHead,
+    len: usize,
+) -> Result<usize, EncodeError> {
+    if head.addr > TB_ADDR_MAX {
+        return Err(EncodeError::OutOfRange);
+    }
+    let [a0, a1, a2, _] = head.addr.to_le_bytes();
+    seal_of(
+        dst,
+        seq,
+        [slot, head.cmd, head.status, a0, a1, a2, head.flags],
+        len,
+    )
 }
 
 /// Builds a DONE record on `seq` that echoes the request kind `req`, with

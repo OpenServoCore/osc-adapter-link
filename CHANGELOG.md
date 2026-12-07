@@ -6,7 +6,7 @@ The first release, protocol version 1.
 
 - `envelope`: the record header, `split` to cut a record off a byte stream with the framing check, and the reserved `seq` and kind of the framing breach.
 - `request::Request`: every request kind with its body. `parse` reads a body strictly and in place, `tail` names the variable bytes by their offset in the body, and `encode` builds the record and refuses what the parser refuses.
-- `response`: `Response::parse` for FRAME, DONE and ERROR, with newer response kinds read as `Unknown`; the osc and tinyboot frame parsers; the FRAME, DONE, ERROR and framing-breach builders.
+- `response`: `Response::parse` for FRAME, DONE and ERROR, with newer response kinds read as `Unknown`; the osc and tinyboot frame parsers; the FRAME, DONE, ERROR and framing-breach builders. The FRAME builders also come split as `osc_frame_room` / `osc_frame_seal` and `tb_frame_room` / `tb_frame_seal`, for a payload that the caller copies into the record.
 - `result`: INFO with its protocol version and `Diag`, the exchange result, the SET_BUS and RAILS results, all with tolerant parsers and an `Encode` builder.
 - `code`: the error codes, bus modes, outcomes, the tinyboot `expect` value and the feature bits, with an `Other` value for a code from a newer peer.
 - `kind`: the request and response kinds, and `admit` for the admission checks in the specification's order.

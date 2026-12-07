@@ -62,6 +62,23 @@ fn a_body_of_65532_bytes_builds_and_one_more_is_too_long() {
     };
     assert_eq!(tb(MAX_BODY, &mut out), Ok(MAX_RECORD));
     assert_eq!(tb(MAX_BODY + 1, &mut out), Err(EncodeError::TooLong));
+
+    let too_long = Err(EncodeError::TooLong);
+    let room = |n: usize, out: &mut [u8]| response::osc_frame_room(out, n).map(|r| r.len());
+    assert_eq!(room(MAX_BODY - 3, &mut out), Ok(MAX_BODY - 3));
+    assert_eq!(room(MAX_BODY - 2, &mut out), too_long);
+    assert_eq!(room(usize::MAX, &mut out), too_long);
+    let seal = |n: usize, out: &mut [u8]| response::osc_frame_seal(out, 1, 0, 1, 0x80, n);
+    assert_eq!(seal(MAX_BODY - 3, &mut out), Ok(MAX_RECORD));
+    assert_eq!(seal(MAX_BODY - 2, &mut out), too_long);
+    assert_eq!(seal(usize::MAX, &mut out), too_long);
+
+    let room = |n: usize, out: &mut [u8]| response::tb_frame_room(out, n).map(|r| r.len());
+    assert_eq!(room(MAX_BODY - 7, &mut out), Ok(MAX_BODY - 7));
+    assert_eq!(room(MAX_BODY - 6, &mut out), too_long);
+    let seal = |n: usize, out: &mut [u8]| response::tb_frame_seal(out, 1, 0, TbHead::default(), n);
+    assert_eq!(seal(MAX_BODY - 7, &mut out), Ok(MAX_RECORD));
+    assert_eq!(seal(MAX_BODY - 6, &mut out), too_long);
 }
 
 #[test]
@@ -136,6 +153,14 @@ fn an_address_of_24_bits_builds_and_2_pow_24_is_out_of_range() {
     );
     assert_eq!(
         response::tb_frame(&mut out, 1, 0, head(1 << 24), (&[][..]).into()),
+        Err(EncodeError::OutOfRange)
+    );
+    assert_eq!(
+        response::tb_frame_seal(&mut out, 1, 0, head(0xFF_FFFF), 0),
+        Ok(HEADER + 7)
+    );
+    assert_eq!(
+        response::tb_frame_seal(&mut out, 1, 0, head(1 << 24), 0),
         Err(EncodeError::OutOfRange)
     );
 }
