@@ -1,16 +1,28 @@
 [package]
-name         = "osc-adapter-link"
+name         = "osc-adapter-protocol"
 version      = "0.1.0"
 edition      = "2024"
 rust-version = "1.92"
 license      = "MIT OR Apache-2.0"
-description  = "The records a client exchanges with an OSC USB adapter: request and response kinds, their builders and parsers, and the USB identity."
-repository   = "https://github.com/OpenServoCore/osc-adapter-link"
+description  = "The OSC adapter protocol: the records a client exchanges with an adapter that owns an OpenServoCore servo bus, their builders and parsers, and the USB binding's identity."
+repository   = "https://github.com/OpenServoCore/osc-adapter-protocol"
 readme       = "README.md"
 keywords     = ["servo", "usb", "adapter", "protocol", "no-std"]
 categories   = ["embedded", "no-std", "encoding"]
+exclude      = [".github/"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
-dma-buffers        = "0.1"
-osc-bus-controller = { git = "https://github.com/OpenServoCore/osc-bus-controller", branch = "main" }
-osc-protocol       = "0.1"
+defmt = { version = "1", optional = true }
+dma-buffers = { version = "0.1", optional = true }
+
+[features]
+default = []
+# The instrument requests and their results (adapter-protocol sec 9).
+instrument = []
+# Converts a `dma_buffers::ring::Region` of bytes into `Parts`.
+dma-buffers = ["dep:dma-buffers"]
+# Derives `defmt::Format` for every public type.
+defmt = ["dep:defmt"]

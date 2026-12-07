@@ -2,11 +2,18 @@
 
 ## Unreleased
 
-The first release.
+The first release, protocol version 1.
 
-- The records of the link for a client: every request and response kind, the error codes, feature bits and bus modes, the builders and parsers of the records, INFO and the exchange result, and the adapter's USB IDs and session request.
-- `request` re-exports the bus commands `Command`, `TbExpect` and `Outcome` of `osc-bus-controller`.
-- The link specification, in `docs/osc-adapter-link.md`.
-- The crash fields of `Diag` are `cause`, `pc` and `addr`. `cause` is the chip's code for the last trapped exception, `pc` the address of the instruction that trapped and `addr` the faulting address.
-- ADAPTER_PANIC (`0x67`), an instrument request that makes the adapter's firmware panic, so the crash record can be tested without a debug probe.
-- Every record builder returns a `Result`, with `record::Error::DoesNotFit` when the record does not fit in the buffer. No builder panics.
+- `envelope`: the record header, `split` to cut a record off a byte stream with the framing check, and the reserved `seq` and kind of the framing breach.
+- `request::Request`: every request kind with its body. `parse` reads a body strictly and in place, `tail` names the variable bytes by their offset in the body, and `encode` builds the record and refuses what the parser refuses.
+- `response`: `Response::parse` for FRAME, DONE and ERROR, with newer response kinds read as `Unknown`; the osc and tinyboot frame parsers; the FRAME, DONE, ERROR and framing-breach builders.
+- `result`: INFO with its protocol version and `Diag`, the exchange result, the SET_BUS and RAILS results, all with tolerant parsers and an `Encode` builder.
+- `code`: the error codes, bus modes, outcomes, the tinyboot `expect` value and the feature bits, with an `Other` value for a code from a newer peer.
+- `kind`: the request and response kinds, and `admit` for the admission checks in the specification's order.
+- `bus`: the osc and tinyboot rates, the rescue rate and the tinyboot request status.
+- `usb`: the USB bulk binding's identity, interface, endpoints and the session-open request.
+- `Parts` and `Tail` for bytes in two pieces and for in-place tails.
+- Feature `instrument`: the instrument requests and their results, `Released`, `Edges` and `EdgeLists`.
+- Feature `dma-buffers`: `Parts` from a `dma_buffers::ring::Region`.
+- Feature `defmt`: `defmt::Format` for every public type.
+- The specification, `docs/specification.md`, with byte examples (appendix A) and the value tables (appendix B) that the tests check.

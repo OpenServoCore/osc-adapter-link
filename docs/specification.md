@@ -463,3 +463,257 @@ drain's own 32-bit tick, the anchor to unwrap them against. `flags` bit 0
 is overflow: an edge buffer lapped since the last reset, sticky until
 `CAPTURE_RESET`. Drain at least every few milliseconds of wire activity.
 Edge capture works in both modes, so it can time a bootloader's bits too.
+
+## Appendix A. Byte examples
+
+Each example is one whole record of version 1, as it travels on its stream. Every multi-byte field is little-endian. The crate's tests read these blocks and check them both ways: the named value builds to the bytes, and the bytes parse to the value.
+
+**get_info**: GET_INFO on `seq` 1, empty body.
+
+```hex name=get_info
+03 00 00 01 00
+```
+
+**info**: the DONE that answers it. INFO: version 1, features `RAILS`, `ADAPTER_IAP` and `TINYBOOT`, 18 ticks per microsecond, `max_request` 512, `max_response` 300, `max_tb_payload` 252, osc mode at 1000000, deadline 1000 us. Diag: reset power-on, phase 5, `crash_seq` 3, `cause` 5, `pc` 0x2A1C, `addr` 0x20004000, `crystal_fail` 1, `resets` 4, `uptime_ms` 3733000.
+
+```hex name=info
+36 00 81 01 00 00
+01 0E 00 12 00 00 00 00 02 2C 01 FC 00 00 40 42 0F 00 E8 03
+02 05 03 00 00 00 05 00 00 00 1C 2A 00 00 00 40 00 20 01 00 00 00 04 00 00 00 08 F6 38 00
+```
+
+**ping**: OSC_EXCHANGE on `seq` 7: id 1, instruction `0x10`, no payload.
+
+```hex name=ping
+05 00 20 07 00 01 10
+```
+
+**ping_frame**: the FRAME it draws: slot 0, id 1, instruction `0x80`, payload `34 12 02 01`.
+
+```hex name=ping_frame
+0A 00 80 07 00 00 01 80 34 12 02 01
+```
+
+**ping_done**: the DONE that ends it: outcome COMPLETE, slot 0, tick 0x1000, 1 frame, no garble, no flags, no laps.
+
+```hex name=ping_done
+11 00 81 07 00 20 01 00 00 10 00 00 01 00 00 00 00 00 00
+```
+
+**osc_stream**: OSC_STREAM on `seq` 8: a 20000 us window, id 1, instruction `0x30`, payload `40 00 01`.
+
+```hex name=osc_stream
+0C 00 23 08 00 20 4E 00 00 01 30 40 00 01
+```
+
+**set_bus**: SET_BUS on `seq` 9: tinyboot mode at 115200.
+
+```hex name=set_bus
+08 00 10 09 00 01 00 C2 01 00
+```
+
+**set_bus_done**: the DONE that answers it, the bus state after the switch.
+
+```hex name=set_bus_done
+09 00 81 09 00 10 01 00 C2 01 00
+```
+
+**tb_exchange**: TB_EXCHANGE on `seq` 10: expect one reply within 50000 us, command `0x02`, address `0x000800`, flags 0, data `DE AD`.
+
+```hex name=tb_exchange
+0F 00 30 0A 00 01 50 C3 00 00 02 00 08 00 00 DE AD
+```
+
+**tb_frame**: the tinyboot FRAME it draws: slot 0, command `0x02`, status `0x01`, address `0x000800`, flags 0, no data.
+
+```hex name=tb_frame
+0A 00 80 0A 00 00 02 01 00 08 00 00
+```
+
+**error_busy**: ERROR BUSY for an OSC_EXCHANGE on `seq` 11, sent while another bus request was outstanding.
+
+```hex name=error_busy
+05 00 82 0B 00 20 04
+```
+
+**framing**: the framing breach: ERROR FRAMING on `seq` 0xFFFF with kind 0xFF.
+
+```hex name=framing
+05 00 82 FF FF FF 0A
+```
+
+**edge_drain**: EDGE_DRAIN on `seq` 12, at most 64 edges of each polarity.
+
+```hex name=edge_drain
+04 00 65 0C 00 40
+```
+
+**edge_drain_done**: the DONE that answers it: no overflow, `now` 0x00012345, falls 0x1000 and 0x1200, rise 0x1100. The second fall's rise comes in a later drain.
+
+```hex name=edge_drain_done
+11 00 81 0C 00 65 00 45 23 01 00 02 01 00 10 00 12 00 11
+```
+
+## Appendix B. Tables
+
+Every value of version 1 in one place. The crate's tests read these tables and check every row against the crate's constants.
+
+### B.1 Request kinds
+
+| Kind | Name | Class | Feature | Modes |
+|---|---|---|---|---|
+| `0x00` | `GET_INFO` | immediate | - | osc, tinyboot |
+| `0x01` | `RAILS` | immediate | `RAILS` | osc, tinyboot |
+| `0x02` | `ADAPTER_IAP` | bus | `ADAPTER_IAP` | osc, tinyboot |
+| `0x10` | `SET_BUS` | bus | - | osc, tinyboot |
+| `0x20` | `OSC_EXCHANGE` | bus | - | osc |
+| `0x21` | `OSC_RESCUE` | bus | - | osc |
+| `0x22` | `OSC_DEADLINE` | bus | - | osc |
+| `0x23` | `OSC_STREAM` | bus | - | osc |
+| `0x30` | `TB_EXCHANGE` | bus | `TINYBOOT` | tinyboot |
+| `0x60` | `WIRE_SEND` | bus | `INSTRUMENT` | osc |
+| `0x61` | `WIRE_BURST` | bus | `INSTRUMENT` | osc |
+| `0x62` | `WIRE_PULSE` | bus | `INSTRUMENT` | osc |
+| `0x63` | `WIRE_TRAIN` | bus | `INSTRUMENT` | osc |
+| `0x64` | `WIRE_BAUD` | bus | `INSTRUMENT` | osc |
+| `0x65` | `EDGE_DRAIN` | immediate | `INSTRUMENT` | osc, tinyboot |
+| `0x66` | `CAPTURE_RESET` | immediate | `INSTRUMENT` | osc, tinyboot |
+| `0x67` | `ADAPTER_PANIC` | immediate | `INSTRUMENT` | osc, tinyboot |
+
+### B.2 Response kinds
+
+| Kind | Name |
+|---|---|
+| `0x80` | `FRAME` |
+| `0x81` | `DONE` |
+| `0x82` | `ERROR` |
+
+### B.3 Error codes
+
+| Code | Name |
+|---|---|
+| `0x00` | `MALFORMED` |
+| `0x01` | `UNKNOWN_KIND` |
+| `0x02` | `UNSUPPORTED` |
+| `0x03` | `WRONG_MODE` |
+| `0x04` | `BUSY` |
+| `0x05` | `BAD_RATE` |
+| `0x06` | `BAD_ID` |
+| `0x07` | `BAD_INST` |
+| `0x08` | `BAD_PAYLOAD` |
+| `0x09` | `TOO_LONG` |
+| `0x0A` | `FRAMING` |
+
+### B.4 Feature bits
+
+INFO `features`.
+
+| Bit | Name |
+|---|---|
+| 0 | `INSTRUMENT` |
+| 1 | `RAILS` |
+| 2 | `ADAPTER_IAP` |
+| 3 | `TINYBOOT` |
+
+### B.5 Flag bits
+
+| Field | Bit | Name |
+|---|---|---|
+| exchange result `flags` | 0 | `TRAILING` |
+| EDGE_DRAIN result `flags` | 0 | `OVERFLOW` |
+| RAILS `state` and `mask` | 0 | `3V3` |
+| RAILS `state` and `mask` | 1 | `5V` |
+
+### B.6 Reset bits
+
+INFO `reset`.
+
+| Bit | Name |
+|---|---|
+| 0 | `PIN` |
+| 1 | `POWER_ON` |
+| 2 | `SOFTWARE` |
+| 3 | `WATCHDOG` |
+| 4 | `WINDOW_WATCHDOG` |
+| 5 | `LOW_POWER` |
+
+### B.7 Outcomes
+
+Exchange result `outcome`.
+
+| Value | Name |
+|---|---|
+| 0 | `SENT` |
+| 1 | `COMPLETE` |
+| 2 | `TIMEOUT` |
+
+### B.8 Bus modes
+
+| Value | Name |
+|---|---|
+| 0 | osc |
+| 1 | tinyboot |
+
+### B.9 TB_EXCHANGE expect
+
+| Value | Name |
+|---|---|
+| 0 | none |
+| 1 | one |
+| 2 | collect |
+
+### B.10 osc rates
+
+| Bits per second |
+|---|
+| 500000 |
+| 1000000 |
+| 2000000 |
+| 3000000 |
+
+### B.11 tinyboot rates
+
+An adapter leaves out any rate it cannot make within 2%.
+
+| Bits per second |
+|---|
+| 9600 |
+| 19200 |
+| 38400 |
+| 57600 |
+| 115200 |
+| 230400 |
+| 460800 |
+| 500000 |
+| 921600 |
+| 1000000 |
+| 1500000 |
+| 2000000 |
+| 2500000 |
+| 3000000 |
+
+### B.12 Other values
+
+| Name | Value |
+|---|---|
+| protocol version | 1 |
+| record header | 5 bytes |
+| breach `seq` | `0xFFFF` |
+| breach kind | `0xFF` |
+| INFO length | 50 bytes |
+| diag length | 30 bytes |
+| exchange result length | 13 bytes |
+| OSC_RESCUE rate | 500000 |
+| tinyboot request status | `0x00` |
+| panic `cause` | `0xFFFFFFFF` |
+| no `phase` | 0 |
+| USB vendor ID | `0x1209` |
+| USB product ID | `0x0001` |
+| USB interface | 0 |
+| USB interface class | `0xFF` |
+| USB interface subclass | `0x4F` |
+| USB interface protocol | `0x00` |
+| USB interface string | OSC adapter protocol |
+| USB bulk OUT endpoint | `0x01` |
+| USB bulk IN endpoint | `0x81` |
+| USB OPEN_SESSION bRequest | `0x01` |
