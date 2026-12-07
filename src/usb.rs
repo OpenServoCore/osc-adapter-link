@@ -1,17 +1,33 @@
-//! The USB carrier (link sec 8). It holds the device's identity and the
-//! control request that opens a session.
+//! The USB bulk binding: the adapter's identity, its endpoints and the
+//! control request that opens a session (adapter-protocol sec 11).
 
-/// The adapter's USB vendor ID, pid.codes (link sec 8.1).
+/// The adapter's USB vendor ID, pid.codes (adapter-protocol sec 11).
 pub const VID: u16 = 0x1209;
-/// The adapter's USB product ID, pid.codes' test PID before release (link
-/// sec 8.1).
+/// The adapter's USB product ID, the pid.codes test PID (adapter-protocol
+/// sec 11). Other devices share it, so a client also matches the interface.
 pub const PID: u16 = 0x0001;
 
-/// The vendor OUT control request on EP0 that opens a session (link sec
-/// 8.2): bmRequestType `0x41` (vendor, interface), wValue 0, wIndex 0, no
-/// data.
+/// The interface number of the protocol's interface.
+pub const INTERFACE: u8 = 0;
+/// The interface class, vendor-specific (adapter-protocol sec 11).
+pub const INTERFACE_CLASS: u8 = 0xFF;
+/// The interface subclass that marks the OSC adapter protocol
+/// (adapter-protocol sec 11).
+pub const INTERFACE_SUBCLASS: u8 = 0x4F;
+/// The interface protocol (adapter-protocol sec 11).
+pub const INTERFACE_PROTOCOL: u8 = 0x00;
+/// The interface string (adapter-protocol sec 11).
+pub const INTERFACE_STRING: &str = "OSC adapter protocol";
+
+/// The bulk OUT endpoint, EP1 OUT, that carries requests.
+pub const EP_OUT: u8 = 0x01;
+/// The bulk IN endpoint, EP1 IN, that carries responses.
+pub const EP_IN: u8 = 0x81;
+
+/// The bRequest of the vendor OUT control request on EP0 that opens a
+/// session: bmRequestType `0x41` (vendor, interface), wValue 0, wIndex 0, no
+/// data (adapter-protocol sec 11).
 ///
-/// It is a carrier signal and not a record, because the bulk pipe may
-/// still hold the old session's bytes. SET_CONFIGURATION is no substitute,
-/// because WebUSB skips it when the configuration is already active.
-pub const USB_REQ_OPEN_SESSION: u8 = 0x01;
+/// It travels outside the bulk streams, so no stream byte of the old session
+/// can hold it up.
+pub const OPEN_SESSION: u8 = 0x01;

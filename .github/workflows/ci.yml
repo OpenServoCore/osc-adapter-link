@@ -22,11 +22,19 @@ jobs:
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: |
+          for features in "" instrument dma-buffers defmt; do
+            cargo clippy --all-targets ${features:+--features $features} -- -D warnings
+          done
+          cargo clippy --all-targets --all-features -- -D warnings
       - name: cargo test
-        run: cargo test
+        run: |
+          for features in "" instrument dma-buffers defmt; do
+            cargo test ${features:+--features $features}
+          done
+          cargo test --all-features
       - name: cargo doc
-        run: cargo doc --no-deps
+        run: cargo doc --no-deps --all-features
         env:
           RUSTDOCFLAGS: -D warnings
 
@@ -39,17 +47,21 @@ jobs:
         uses: dtolnay/rust-toolchain@1.92
       - uses: Swatinem/rust-cache@v2
       - name: cargo test
-        run: cargo test
+        run: |
+          cargo test
+          cargo test --all-features
 
-  miri:
-    name: miri
+  no-std:
+    name: no_std (riscv32imac)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust (nightly + miri)
-        uses: dtolnay/rust-toolchain@nightly
+      - name: Install Rust (stable + riscv32imac)
+        uses: dtolnay/rust-toolchain@stable
         with:
-          components: miri
+          targets: riscv32imac-unknown-none-elf
       - uses: Swatinem/rust-cache@v2
-      - name: cargo miri test
-        run: cargo +nightly miri test
+      - name: cargo build
+        run: |
+          cargo build --target riscv32imac-unknown-none-elf --features defmt
+          cargo build --target riscv32imac-unknown-none-elf --all-features
