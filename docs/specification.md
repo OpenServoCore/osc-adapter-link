@@ -158,9 +158,10 @@ them apart. Appendix B.1 gives the class of every request kind.
 | `0x82` | ERROR | `kind(1) code(1)` |
 
 Every request draws exactly one DONE or one ERROR, and no response with
-that `seq` follows it. The one exception is an ADAPTER_PANIC that the
-adapter accepts. It draws no response (sec 9.3). A bus request may draw
-FRAMEs before its DONE.
+that `seq` follows it. There are two exceptions. An ADAPTER_PANIC that the
+adapter accepts draws no response (sec 9.3). A request behind an
+ADAPTER_IAP that the adapter accepts draws no response either (sec 5.3).
+A bus request may draw FRAMEs before its DONE.
 
 - **FRAME** carries one clean frame received from the bus, with its
   framing and CRC checked and removed. `slot` is the position of the
@@ -393,9 +394,11 @@ rails after the change, with the same bits.
 ADAPTER_IAP hands the adapter to its resident loader, which replaces the
 adapter's own firmware (ADAPTER_IAP feature). It is a bus request, so it
 waits until the bus is idle. Its DONE, with an empty result, is the last
-record of the session. The adapter then leaves the carrier and comes back
-as its loader (sec 10, property 6). This request updates the adapter
-itself. Updating a servo is a different matter (sec 8).
+record of the session: the adapter ignores every request behind an
+ADAPTER_IAP that it accepts, as it ignores the stream after a framing
+breach (sec 3.5). The adapter then leaves the carrier and comes back as
+its loader (sec 10, property 6). This request updates the adapter itself.
+Updating a servo is a different matter (sec 8).
 
 Note: the adapter waits a short time for the client to read the DONE
 before it hands over. A client that stops reading after it sends
