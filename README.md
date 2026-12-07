@@ -93,7 +93,7 @@ Each binding defines how a session opens (specification sec 2). For USB, the con
 
 ### Bytes in place
 
-An adapter often keeps bytes in a ring buffer. `Parts` holds bytes in two pieces. The FRAME builders can therefore take a payload that wraps at the end of a ring, with no copy. `Request::tail` gives the variable end of a request body as a `Tail`, with its offset in the body. The adapter can then use those bytes where they are.
+An adapter often keeps bytes in a ring buffer. `Parts` holds bytes in two pieces. The FRAME builders can therefore take a payload that wraps at the end of a ring, with no copy. An adapter that copies a payload into the record itself uses the split builders: `osc_frame_room` or `tb_frame_room` gives the payload's place in the record, and `osc_frame_seal` or `tb_frame_seal` then writes the rest of the record around it. `Request::tail` gives the variable end of a request body as a `Tail`, with its offset in the body. The adapter can then use those bytes where they are.
 
 ## Further reading
 
